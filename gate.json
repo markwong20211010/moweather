@@ -1,7 +1,7 @@
 {
   "algorithm": "PBKDF2-HMAC-SHA256",
   "iterations": 310000,
-  "salt_b64": "MvnY7K30YMaDh1DthbiRdQ==",
-  "hash_b64": "X2hOqB5pKShGXbywcGchDSTchYtvq8vwp8y97tQv3KI=",
-  "updated_at": "2026-12-30T19:00:15+08:00"
+  "salt_b64": "UxE31rdbX/TG3gukDPH0+Q==",
+  "hash_b64": "KG4I5k6lDBXPs93qOzRHEe38E2CaPyMJmRU+Iz0Vmlk=",
+  "updated_at": "2026-12-30T19:41:48+08:00"
 }
