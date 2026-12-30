@@ -1,0 +1,63 @@
+name: Update weather data
+
+on:
+  schedule:
+    - cron: "*/15 * * * *" # UTC，每 15 分鐘跑一次
+  workflow_dispatch: # 也可以在 Actions 頁面手動觸發
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-weather-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Macau # 讓 data.json 的 updated 欄位是 +08:00，而不是 runner 的 UTC
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Fetch weather data (retry on flaky API)
+        run: |
+          ok=""
+          for attempt in 1 2 3 4 5; do
+            echo "—— attempt ${attempt} ——"
+            if python fetch_data.py; then ok=1; break; fi
+            echo "第 ${attempt} 次抓取失敗（多為 DSMG 503 或個別來源超時），15 秒後重試"
+            sleep 15
+          done
+          if [ -z "$ok" ]; then
+            echo "::error::連續 5 次抓取失敗，本次不提交，網站沿用上一次的 data.json"
+            exit 1
+          fi
+
+      - name: Validate data.json
+        run: |
+          python -c "import json,sys;d=json.load(open('data.json',encoding='utf-8'));need=('radar','forecast','realtime','updated');missing=[k for k in need if k not in d];sys.exit(f'data.json 缺少欄位: {missing}') if missing else print('updated =',d['updated'],'| radar 256 =',len(d['radar'].get('256',[])),'| gd =',len(d['radar'].get('gd',[])))"
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- data.json; then
+            echo "data.json 沒有變化，略過提交"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git commit -m "data: update $(date '+%Y-%m-%d %H:%M %Z')"
+          git push
