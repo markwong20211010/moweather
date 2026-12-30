@@ -2,7 +2,7 @@ name: Update weather data
 
 on:
   schedule:
-    - cron: "*/15 * * * *" # UTC，每 15 分鐘跑一次
+    - cron: "17 * * * *" # 每小時第 17 分鐘，避開整點高峰
   workflow_dispatch: # 也可以在 Actions 頁面手動觸發
 
 permissions:
