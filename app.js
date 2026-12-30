@@ -535,10 +535,28 @@ document.addEventListener("keydown", event => {
     }
 });
 
-if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("service-worker.js");
+// 註冊 Service Worker：使用相對於頁面的路徑，故 /moweather/ 子目錄與本機根目錄都適用
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker
+            .register("service-worker.js", { scope: "./" })
+            .catch(err => console.warn("Service Worker 註冊失敗：", err));
+    });
 }
 
-initializeMap();
-loadData();
-setInterval(loadData, 5 * 60 * 1000);
+// 通過前端密碼門後才啟動（避免未驗證時就去抓 data.json、畫地圖）
+let appStarted = false;
+
+function startApp() {
+    if (appStarted) return;
+    appStarted = true;
+    initializeMap();
+    loadData();
+    setInterval(loadData, 5 * 60 * 1000);
+}
+
+if (document.documentElement.classList.contains("gate-ok")) {
+    startApp();
+} else {
+    document.addEventListener("moweather:gate-ok", startApp, { once: true });
+}

@@ -1,0 +1,104 @@
+/* 前端密碼門樣式（沿用 moweather 的淺藍配色） */
+html:not(.gate-ok) {
+    overflow: hidden;
+}
+
+#gateOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: radial-gradient(circle at 50% 0%, #ffffff 0%, #eaf5fc 55%, #d7eaf8 100%);
+}
+
+html:not(.gate-ok) #gateOverlay {
+    display: flex;
+}
+
+.gate-card {
+    width: 100%;
+    max-width: 380px;
+    padding: 30px 24px 26px;
+    border: 1px solid #cfe3f2;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 12px 34px rgba(40, 116, 165, .18);
+    text-align: center;
+}
+
+.gate-mark {
+    font-size: 34px;
+    line-height: 1;
+    color: #2874a5;
+}
+
+.gate-card h2 {
+    margin: 10px 0 8px;
+    font-size: 22px;
+    color: #1e272e;
+}
+
+.gate-card p {
+    margin: 0 0 18px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #71808b;
+}
+
+.gate-card label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    color: #71808b;
+    text-align: left;
+}
+
+.gate-card input {
+    width: 100%;
+    padding: 13px 14px;
+    border: 1px solid #cfe3f2;
+    border-radius: 10px;
+    font-size: 17px;
+    color: #1e272e;
+    background: #fbfdff;
+}
+
+.gate-card input:focus {
+    outline: none;
+    border-color: #2874a5;
+    box-shadow: 0 0 0 3px rgba(40, 116, 165, .15);
+}
+
+.gate-card button {
+    width: 100%;
+    margin-top: 12px;
+    padding: 13px;
+    border: 0;
+    border-radius: 10px;
+    background: #2874a5;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.gate-card button:disabled {
+    opacity: .6;
+    cursor: default;
+}
+
+.gate-error {
+    min-height: 20px;
+    margin-top: 10px;
+    font-size: 13px;
+    color: #b42318;
+}
+
+.gate-note {
+    margin: 14px 0 0;
+    font-size: 12px;
+    color: #9aa8b3;
+}

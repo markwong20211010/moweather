@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import json
 import re
+import time
 import xml.etree.ElementTree as ET
 from datetime import datetime
 from html.parser import HTMLParser
@@ -38,10 +39,27 @@ class NmcRadarFrameParser(HTMLParser):
             self.urls.append(urljoin(NMC_GUANGZHOU_RADAR_URL, image_url))
 
 
+RETRIES = 3
+RETRY_BACKOFF = 2.0
+
+
+def request_with_retry(url, headers=None, **kwargs):
+    """DSMG / NMC 偶發 502・503・超時，重試幾次通常就恢復。"""
+    last_error = None
+    for attempt in range(RETRIES):
+        try:
+            response = SESSION.get(url, headers=headers, timeout=30, **kwargs)
+            response.raise_for_status()
+            return response
+        except requests.RequestException as exc:
+            last_error = exc
+            if attempt + 1 < RETRIES:
+                time.sleep(RETRY_BACKOFF * (attempt + 1))
+    raise last_error
+
+
 def fetch_json(url, headers=None):
-    response = SESSION.get(url, headers=headers, timeout=30)
-    response.raise_for_status()
-    return response.json()
+    return request_with_retry(url, headers=headers).json()
 
 
 def extract_urls(raw_list):
@@ -63,8 +81,7 @@ def fetch_radar():
 
 
 def fetch_nmc_radar():
-    response = SESSION.get(NMC_GUANGZHOU_RADAR_URL, timeout=30)
-    response.raise_for_status()
+    response = request_with_retry(NMC_GUANGZHOU_RADAR_URL)
     parser = NmcRadarFrameParser()
     parser.feed(response.text)
     if not parser.urls:
@@ -228,16 +245,63 @@ def fetch_realtime():
     }
 
 
+def load_previous():
+    try:
+        return json.loads(Path("data.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def guard(label, factory, fallback):
+    """單一來源失敗不再拖垮整輪：印出警告並沿用上一次的值。"""
+    try:
+        return factory(), True
+    except Exception as exc:  # 網絡錯誤、解析錯誤、格式錯誤都在此收斂
+        print(f"Warning: {label} 抓取失敗，沿用上一次的資料：{exc}")
+        return fallback, False
+
+
+def describe(data):
+    if not isinstance(data, dict):
+        return "（沿用上一次的資料）"
+    counts = [
+        (data.get("weather", {}).get("stations"), "Macau weather stations"),
+        (data.get("hengqin", {}).get("stations"), "Hengqin stations"),
+        (data.get("waterLevel", {}).get("stations"), "water-level stations"),
+        (data.get("airQuality", {}).get("stations"), "air-quality stations"),
+    ]
+    parts = []
+    for stations, label in counts:
+        if isinstance(stations, list):
+            parts.append(f"{len(stations)} {label}")
+    return ", ".join(parts) if parts else "（無實時資料）"
+
+
 def main():
-    radar = fetch_radar()
-    radar["gd"] = fetch_nmc_radar()
+    previous = load_previous()
+    prev_radar = previous.get("radar") or {}
+
+    radar, radar_ok = guard(
+        "HKO 雷達",
+        fetch_radar,
+        {key: prev_radar.get(key) or [] for key in ("256", "128", "64")},
+    )
+    radar["gd"], gd_ok = guard("NMC 廣州雷達", fetch_nmc_radar, prev_radar.get("gd") or [])
+    chart, chart_ok = guard("HKO 天氣圖", fetch_weather_chart, previous.get("weatherChart"))
+    forecast, forecast_ok = guard("DSMG 7 天預報", fetch_forecast, previous.get("forecast"))
+    realtime, realtime_ok = guard("DSMG 實時資料", fetch_realtime, previous.get("realtime"))
+
+    if not any((radar_ok, gd_ok, chart_ok, forecast_ok, realtime_ok)):
+        raise SystemExit("所有資料來源都失敗，data.json 保持不變。")
+
     payload = {
         "radar": radar,
-        "weatherChart": fetch_weather_chart(),
-        "forecast": fetch_forecast(),
-        "realtime": fetch_realtime(),
+        "weatherChart": chart,
+        "forecast": forecast,
+        "realtime": realtime,
         "updated": datetime.now().astimezone().isoformat(timespec="minutes"),
     }
+
     target = Path("data.json")
     temporary = target.with_suffix(".json.tmp")
     temporary.write_text(
@@ -245,17 +309,20 @@ def main():
         encoding="utf-8",
     )
     temporary.replace(target)
-    print(
-        "data.json updated: "
-        + str(len(payload["realtime"]["weather"]["stations"]))
-        + " Macau weather stations, "
-        + str(len(payload["realtime"]["hengqin"]["stations"]))
-        + " Hengqin stations, "
-        + str(len(payload["realtime"]["waterLevel"]["stations"]))
-        + " water-level stations, "
-        + str(len(payload["realtime"]["airQuality"]["stations"]))
-        + " air-quality stations."
-    )
+    print("data.json updated: " + describe(realtime))
+    stale = [
+        label
+        for label, ok in (
+            ("HKO 雷達", radar_ok),
+            ("NMC 廣州雷達", gd_ok),
+            ("HKO 天氣圖", chart_ok),
+            ("DSMG 7 天預報", forecast_ok),
+            ("DSMG 實時資料", realtime_ok),
+        )
+        if not ok
+    ]
+    if stale:
+        print("沿用上一次資料的來源：" + "、".join(stale))
 
 
 if __name__ == "__main__":

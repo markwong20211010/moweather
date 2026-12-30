@@ -1,0 +1,7 @@
+auth.json
+auth.json.tmp
+make_auth.py
+gate.json.tmp
+fetch_data.log
+data.json.tmp
+__pycache__/

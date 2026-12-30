@@ -9,6 +9,25 @@
     <meta name="apple-mobile-web-app-title" content="澳門天氣">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>澳門即時天氣 · 雷達 · 7天預報</title>
+    <!-- 前端密碼門：先決定要不要顯示遮罩，避免內容閃現；本機開發交由天氣服務把關，不啟用 -->
+    <script>
+        (function () {
+            var host = location.hostname, proto = location.protocol;
+            var isLocal = proto === "file:" || host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "";
+            var ok = isLocal;
+            if (!ok) {
+                try { ok = Number(localStorage.getItem("moweather_gate_until") || 0) > Date.now(); } catch (error) { ok = false; }
+            }
+            if (ok) document.documentElement.classList.add("gate-ok");
+        })();
+    </script>
+    <style>
+        /* 關鍵規則內嵌：即使 gate.css 取不到，遮罩的行為仍然正確 */
+        #gateOverlay { display: none; }
+        html:not(.gate-ok) #gateOverlay { display: flex; }
+        html:not(.gate-ok) { overflow: hidden; }
+    </style>
+    <link rel="stylesheet" href="gate.css?v=20261230">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/app_icon_192.png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -22,6 +41,19 @@
 </head>
 
 <body>
+    <div id="gateOverlay">
+        <form class="gate-card" id="gateForm">
+            <div class="gate-mark" aria-hidden="true">☁</div>
+            <h2>澳門天氣</h2>
+            <p>請輸入密碼以繼續；每 7 天需重新驗證。</p>
+            <label for="gateInput">密碼</label>
+            <input id="gateInput" type="password" autocomplete="current-password" placeholder="輸入密碼" required>
+            <div class="gate-error" id="gateError" role="status" aria-live="polite"></div>
+            <button id="gateSubmit" type="submit">驗證並進入</button>
+            <p class="gate-note">個人使用 · 學習研究</p>
+        </form>
+    </div>
+
     <header id="page-top">
         <h1 style="padding:0 8px;">澳門天氣</h1>
         <span style="padding:0 8px;" id="updated"></span>
@@ -202,7 +234,8 @@
         <button id="fab-toggle" class="fab-button fab-toggle" type="button" aria-controls="fab-menu" aria-expanded="false" aria-label="開啟快速跳轉">+</button>
     </nav>
 
-    <script src="app.js?v=20261229-overview-icons"></script>
+    <script src="gate.js?v=20261230"></script>
+    <script src="app.js?v=20261230-gate"></script>
 </body>
 
 </html>
