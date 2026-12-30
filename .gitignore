@@ -1,0 +1,4 @@
+auth.json
+auth.json.tmp
+fetch_data.log
+__pycache__/

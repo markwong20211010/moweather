@@ -1,0 +1,102 @@
+:root {
+    color-scheme: light;
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif;
+    color: #1e272e;
+    background: #f4f6f9;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 20px;
+}
+
+.login-card {
+    width: min(100%, 390px);
+    padding: 30px;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 12px 40px rgba(10, 61, 98, .12);
+}
+
+.weather-mark {
+    width: 52px;
+    height: 52px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 16px;
+    border-radius: 16px;
+    background: #e8f5f2;
+    color: #168779;
+    font-size: 1.8rem;
+}
+
+h1 {
+    margin: 0;
+    font-size: 1.4rem;
+}
+
+.login-card > p {
+    margin: 7px 0 22px;
+    color: #71808b;
+}
+
+form {
+    display: grid;
+    gap: 10px;
+}
+
+label {
+    font-size: .9rem;
+    font-weight: 600;
+}
+
+input {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border: 1px solid #d5dfe5;
+    border-radius: 10px;
+    font: inherit;
+}
+
+input:focus {
+    outline: 3px solid rgba(22, 135, 121, .18);
+    border-color: #168779;
+}
+
+button {
+    min-height: 46px;
+    margin-top: 5px;
+    border: 0;
+    border-radius: 10px;
+    background: #168779;
+    color: #fff;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: .65;
+    cursor: wait;
+}
+
+#login-message {
+    min-height: 1.5em;
+    color: #a32626;
+    font-size: .86rem;
+}
+
+.login-card .personal-note {
+    margin: 20px 0 0;
+    font-size: .78rem;
+    text-align: center;
+}

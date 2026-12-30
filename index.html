@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#eaf5fc">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="澳門天氣">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>澳門即時天氣 · 雷達 · 7天預報</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/app_icon_192.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin="">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+    <link rel="stylesheet" href="style.css?v=202612291-source-chips2">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+</head>
+
+<body>
+    <header id="page-top">
+        <h1 style="padding:0 8px;">澳門天氣</h1>
+        <span style="padding:0 8px;" id="updated"></span>
+    </header>
+
+    <main style="padding:12px 8px 0px;">
+        <section id="realtime-header-card" class="realtime-header-card fab-scroll-target">
+            <div class="section-heading">
+                <div>
+                    <h2>實時監測<span class="source-chip">DSMG</span></h2>
+                    <span id="station-updated" class="muted"></span>
+                </div>
+            </div>
+            <div id="warning-status" class="warning-status fab-scroll-target"></div>
+            <div id="load-error" class="error-message" hidden></div>
+        </section>
+
+        <section id="overview-card" class="overview-card fab-scroll-target">
+            <div id="realtime-overview" class="overview-grid"></div>
+        </section>
+
+        <div class="weather-data-row">
+            <section id="map-card" class="card map-card fab-scroll-target">
+                <div class="metric-controls" role="group" aria-label="選擇監測資料">
+                    <button class="active" data-metric="temperature" data-category="weather">溫度</button>
+                    <button data-metric="temperatureDailyMax" data-category="weather">日高溫</button>
+                    <button data-metric="temperatureDailyMin" data-category="weather">日低溫</button>
+                    <button data-metric="humidity" data-category="weather">濕度</button>
+                    <button data-metric="windSpeed" data-category="weather">風速</button>
+                    <button data-metric="windGust" data-category="weather">陣風</button>
+                    <button data-metric="windDirection" data-category="weather">風向</button>
+                    <button data-metric="rainfallHour" data-category="weather">時雨量</button>
+                    <button data-metric="rainfallDay" data-category="weather">日總雨量</button>
+                    <button data-metric="waterLevel" data-category="waterLevel">水位監測</button>
+                    <button data-metric="airQualityIndex" data-category="airQuality">空氣質量</button>
+                </div>
+
+                <div class="map-toolbar">
+                    <label class="cooperation-toggle">
+                        <input id="show-hengqin" type="checkbox">
+                        <span>顯示合作區</span>
+                    </label>
+                    <div class="view-controls" role="group" aria-label="檢視方式">
+                        <button class="active" data-view="map">地圖</button>
+                        <button data-view="grid">資料表</button>
+                    </div>
+                </div>
+                <div id="weather-map" class="weather-map" aria-label="澳門、氹仔、路環及橫琴即時天氣監測地圖"></div>
+                <div id="station-grid" class="station-grid" hidden></div>
+                <p class="map-note">初始範圍顯示澳門半島、氹仔及路環；開啟合作區後擴至橫琴（最大範圍）。標記直接顯示所選監測數值。設定排程後每 2 小時抓取資料；頁面每 5 分鐘重新讀取。底圖 © OpenStreetMap contributors。</p>
+            </section>
+
+            <section id="forecast-card" class="card forecast-card fab-scroll-target">
+                <h2>澳門 7 天天氣預報<span class="source-chip">DSMG</span></h2>
+                <div class="chart-wrap">
+                    <canvas id="tempChart"></canvas>
+                </div>
+                <ul id="forecast-list" class="forecast-list"></ul>
+            </section>
+        </div>
+
+        <div class="weather-chart-row">
+            <section id="weather-chart-card" class="card weather-chart-card fab-scroll-target">
+                <div class="section-heading">
+                    <div>
+                        <h2>天氣圖 <span class="source-chip">HKO</span></h2>
+                    </div>
+                </div>
+                <a id="weather-chart-link" class="weather-chart-link" href="https://www.hko.gov.hk/tc/wxinfo/currwx/wxcht.htm" target="_blank"
+                    rel="noopener noreferrer" hidden>
+                    <img id="weather-chart-img" alt="香港天文台天氣圖" loading="lazy" hidden>
+                </a>
+                <p id="weather-chart-unavailable" class="weather-chart-placeholder" hidden></p>
+                <p class="hint">圖像來源：香港天文台。點擊圖像可開啟官方天氣圖頁面。</p>
+            </section>
+
+            <section id="radar-card" class="card radar-card fab-scroll-target">
+                <h2>天氣雷達 <span class="source-chip">HKO / NMC</span></h2>
+                <div class="radar-controls">
+                    <button data-range="64" class="active">64 km</button>
+                    <button data-range="128">128 km</button>
+                    <button data-range="256">256 km</button>
+                    <button data-range="gd">華南雷達</button>
+                </div>
+                <div class="radar-stage">
+                    <img id="radar-img" alt="天氣雷達" loading="lazy">
+                </div>
+                <p class="hint" id="radar-hint">HKO / NMC 雷達圖</p>
+            </section>
+        </div>
+
+        <section id="timeseries-card" class="card timeseries-card fab-scroll-target">
+            <div class="section-heading">
+                <div>
+                    <h2>24小時觀測序列<span class="source-chip">DSMG</span></h2>
+                    <p class="hint">每小時平均；雨量保留每小時累積值。</p>
+                </div>
+                <div class="series-controls">
+                    <label>資料類別
+                        <select id="series-type"></select>
+                    </label>
+                    <label>測站
+                        <select id="series-station"></select>
+                    </label>
+                </div>
+            </div>
+            <div class="chart-wrap series-chart-wrap">
+                <canvas id="seriesChart"></canvas>
+            </div>
+            <p id="series-updated" class="hint"></p>
+        </section>
+        <footer class="site-footer" aria-label="聲明與資料來源">
+            <aside class="usage-notice" aria-labelledby="usage-notice-title">
+                <div>
+                    <h2 id="usage-notice-title">聲明</h2>
+                    <p>本作品僅供個人非營利閱讀、技術研究與教學參考。資料可能延遲、缺漏或因來源服務中斷而無法更新；不保證準確性、完整性或即時性。天氣警報、颱風及其他緊急情況請以官方公告為準。</p>
+                </div>
+            </aside>
+            <section class="footer-sources" aria-labelledby="footer-sources-title">
+                <h2 id="footer-sources-title">資料來源</h2>
+                <div class="footer-source-list">
+                    <a class="footer-source" href="https://www.smg.gov.mo/" target="_blank" rel="noopener noreferrer">
+                        <span class="source-chip">DSMG</span>
+                        <span>澳門地球物理氣象局</span>
+                    </a>
+                    <a class="footer-source" href="https://www.hko.gov.hk/" target="_blank" rel="noopener noreferrer">
+                        <span class="source-chip">HKO</span>
+                        <span>香港天文台</span>
+                    </a>
+                    <a class="footer-source" href="https://www.nmc.cn/" target="_blank" rel="noopener noreferrer">
+                        <span class="source-chip">NMC</span>
+                        <span>中國氣象局</span>
+                    </a>
+                </div>
+            </section>
+        </footer>
+    </main>
+
+    <nav class="fab-control" aria-label="快速跳轉">
+        <div id="fab-menu" class="fab-menu" aria-label="跳至卡片" hidden>
+            <div class="fab-item">
+                <span class="fab-label">實時監測</span>
+                <button class="fab-button fab-action" data-target="realtime-header-card" aria-label="跳至實時監測" title="實時監測">監</button>
+            </div>
+            <div class="fab-item">
+                <span class="fab-label">即時概覽</span>
+                <button class="fab-button fab-action" data-target="overview-card" aria-label="跳至即時概覽" title="即時概覽">概</button>
+            </div>
+            <div class="fab-item">
+                <span class="fab-label">警告狀態</span>
+                <button class="fab-button fab-action" data-target="warning-status" aria-label="跳至警告狀態" title="警告狀態">警</button>
+            </div>
+            <div class="fab-item">
+                <span class="fab-label">測站地圖</span>
+                <button class="fab-button fab-action" data-target="map-card" aria-label="跳至測站地圖" title="測站地圖">圖</button>
+            </div>
+            <div class="fab-item">
+                <span class="fab-label">七日預報</span>
+                <button class="fab-button fab-action" data-target="forecast-card" aria-label="跳至七日預報" title="七日預報">預</button>
+            </div>
+            <div class="fab-item">
+                <span class="fab-label">天氣圖</span>
+                <button class="fab-button fab-action" data-target="weather-chart-card" aria-label="跳至天氣圖" title="天氣圖">天</button>
+            </div>
+            <div class="fab-item">
+                <span class="fab-label">天氣雷達</span>
+                <button class="fab-button fab-action" data-target="radar-card" aria-label="跳至天氣雷達" title="天氣雷達">雷</button>
+            </div>
+            <div class="fab-item">
+                <span class="fab-label">24小時序列</span>
+                <button class="fab-button fab-action" data-target="timeseries-card" aria-label="跳至24小時序列" title="24小時序列">序</button>
+            </div>
+            <div class="fab-item">
+                <span class="fab-label">回到頁頂</span>
+                <button class="fab-button fab-action" data-target="page-top" aria-label="回到頁頂" title="回到頁頂">↑</button>
+            </div>
+        </div>
+        <button id="fab-toggle" class="fab-button fab-toggle" type="button" aria-controls="fab-menu" aria-expanded="false" aria-label="開啟快速跳轉">+</button>
+    </nav>
+
+    <script src="app.js?v=20261229-overview-icons"></script>
+</body>
+
+</html>
