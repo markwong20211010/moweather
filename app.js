@@ -15,8 +15,10 @@ let loadInProgress = false;
 let mapNeedsRefit = false;
 let initialMapFitPending = true;
 
-const MACAU_INITIAL_VIEW_BOUNDS = [[22.095, 113.51], [22.23, 113.61]];
-const MACAU_HENGQIN_BOUNDS = [[22.065, 113.415], [22.235, 113.605]];
+// 預設視窗：澳門半島 + 氹仔 + 路環（不含橫琴）
+const MACAU_INITIAL_VIEW_BOUNDS = [[22.1, 113.529], [22.22, 113.586]];
+// 勾選「顯示合作區」後：澳門半島 + 氹仔 + 路環 + 橫琴（同時作為地圖可拖移範圍）
+const MACAU_HENGQIN_BOUNDS = [[22.075, 113.428], [22.222, 113.59]];
 
 const OVERVIEW_ICONS = {
     temperature: '<path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0Z"/><path d="M12 11v6"/>',

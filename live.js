@@ -28,6 +28,11 @@
     const FRAME_COUNT = 20;      // 與原本 data.json 一致的幅數
     const SLOT_MS = 6 * 60000;   // HKO 雷達 6 分鐘一幅
 
+    // 本地快取（localStorage）：實時資料 5 分鐘、其他資料 12 分鐘
+    const CACHE_PREFIX = "moweather:live:";
+    const TTL_REALTIME = 5 * 60000;
+    const TTL_OTHER = 12 * 60000;
+
     const nativeFetch = window.fetch ? window.fetch.bind(window) : null;
 
     /* ---------- 時間工具（一律以澳門＝UTC+8 的牆上時間計算） ---------- */
@@ -68,6 +73,51 @@
     }
 
     const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+    /* ---------- 本地快取 ---------- */
+
+    let usedStaleCache = false;
+
+    function cacheRead(key, ttl) {
+        try {
+            const raw = localStorage.getItem(CACHE_PREFIX + key);
+            if (!raw) return null;
+            const entry = JSON.parse(raw);
+            if (!entry || typeof entry.t !== "number" || !("v" in entry)) return null;
+            const age = Date.now() - entry.t;
+            // 留 5 秒餘量：app.js 每 5 分鐘自動刷新一次，剛好卡在邊界時要讓它真的去取新資料
+            return { value: entry.v, fresh: age < ttl - 5000, age };
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function cacheWrite(key, value) {
+        try {
+            localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ t: Date.now(), v: value }));
+        } catch (error) {
+            // 配額爆掉或私密模式：直接放棄快取，不影響頁面
+            try { localStorage.removeItem(CACHE_PREFIX + key); } catch (ignored) { /* noop */ }
+        }
+    }
+
+    // 有新鮮快取就直接用；否則打網絡，失敗時退回舊快取（標記為「不穩」）
+    async function cachedLoad(key, ttl, loader, staleNote) {
+        const cached = cacheRead(key, ttl);
+        if (cached && cached.fresh) return cached.value;
+        try {
+            const value = await loader();
+            if (value) cacheWrite(key, value);
+            return value;
+        } catch (error) {
+            if (cached) {
+                usedStaleCache = true;
+                console.warn(`[live] ${staleNote || key} 直連失敗，改用本機快取（${Math.round(cached.age / 60000)} 分鐘前）`, error);
+                return cached.value;
+            }
+            throw error;
+        }
+    }
 
     /* ---------- 網絡工具 ---------- */
 
@@ -154,20 +204,51 @@
         return null;
     }
 
+    const loadAggregate = () => cachedLoad("agg", TTL_REALTIME,
+        () => fetchJSON(AGG_API, { label: "DSMG 即時天氣" }), "DSMG 即時天氣");
+
+    const loadRadarIndex = () => cachedLoad("dsmg-radar", TTL_REALTIME,
+        () => fetchJSON(IMG_API, { label: "DSMG 雷達清單" }), "DSMG 雷達清單");
+
+    const loadHkoFrames = () => cachedLoad("hko-frames", TTL_REALTIME,
+        () => probeHkoFrames(), "HKO 雷達幀");
+
+    // 天氣圖與華南雷達這類「非實時」資訊：12 分鐘快取，省掉每次開頁的十幾次圖片探測
+    const loadHkoChart = () => cachedLoad("hko-chart", TTL_OTHER,
+        () => probeHkoChart(), "HKO 天氣圖");
+
+    const loadNmcState = () => cachedLoad("nmc-frame", TTL_OTHER,
+        async () => {
+            const frame = (window.__moweatherNmcFrame || "");
+            if (!frame) return { alive: false, at: null };
+            let alive = await probeImage(frame, 6000);
+            if (!alive) alive = await probeImage(frame, 6000);
+            return { alive, at: nmcStamp(frame) };
+        }, "華南雷達");
+
+    function nmcStamp(url) {
+        const match = /_(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\d*\./i.exec(url || "");
+        return match ? `${match[2]}-${match[3]} ${match[4]}:${match[5]}` : "快照";
+    }
+
     /* ---------- 合併即時資料與快照 ---------- */
 
     let pendingPayload = null;
 
     async function buildPayload() {
+        usedStaleCache = false;
         const snapshot = await fetchJSON(SNAPSHOT_URL, { retries: 1, timeout: 15000, label: "data.json（快照）" });
         const data = JSON.parse(JSON.stringify(snapshot));
         const meta = { snapshotUpdated: snapshot.updated || "—", agg: null, hko: null, dsmg: null, chart: null, gdDead: false };
 
+        // 華南雷達（NMC）沒有 CORS，只能驗證快照那幅是否仍在線；交給 12 分鐘快取的載入器
+        window.__moweatherNmcFrame = (data.radar.gd || [])[0] || "";
+
         const results = await Promise.all([
-            fetchJSON(AGG_API, { label: "DSMG 即時天氣" }).catch(() => null),
-            fetchJSON(IMG_API, { label: "DSMG 雷達清單" }).catch(() => null),
-            probeHkoFrames().catch(() => null),
-            probeHkoChart().catch(() => null),
+            loadAggregate().catch(() => null),
+            loadRadarIndex().catch(() => null),
+            loadHkoFrames().catch(() => null),
+            loadHkoChart().catch(() => null),
         ]);
         const [aggregate, radarIndex, hko, chart] = results;
 
@@ -262,13 +343,12 @@
         }
 
         // 4) 華南雷達（NMC）：無 CORS、圖檔名含不可推導的 token，只能驗證快照那幅是否仍在線
-        const nmcFrame = (data.radar.gd || [])[0];
-        if (nmcFrame) {
-            let alive = await probeImage(nmcFrame, 6000);
-            if (!alive) alive = await probeImage(nmcFrame, 6000);   // 圖檔偶爾抽風，再試一次才判定失效
-            if (alive) {
-                const match = /_(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\d*\./i.exec(nmcFrame);
-                meta.gdAt = match ? `${match[2]}-${match[3]} ${match[4]}:${match[5]}` : "快照";
+        const nmcState = window.__moweatherNmcFrame
+            ? await loadNmcState().catch(() => null)
+            : null;
+        if (window.__moweatherNmcFrame) {
+            if (nmcState && nmcState.alive) {
+                meta.gdAt = nmcState.at;
             } else {
                 data.radar.gd = [];
                 meta.gdDead = true;
@@ -281,6 +361,68 @@
 
         applyDomTweaks(meta);
         return data;
+    }
+
+    /* ---------- 載入中的 spinner（避免只看到白畫面） ---------- */
+
+    let loadingHidden = false;
+
+    function ensureLoadingUI() {
+        if (document.getElementById("live-loading") || !document.body) return;
+        const style = document.createElement("style");
+        style.id = "live-loading-style";
+        style.textContent = `
+            #live-loading {
+                position: fixed; inset: 0; z-index: 800;
+                display: flex; flex-direction: column; align-items: center; justify-content: center;
+                gap: 16px; background: #f4fafd; color: #37505c;
+                font: 14px/1.6 -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+                opacity: 1; transition: opacity .28s ease;
+            }
+            #live-loading.is-hidden { opacity: 0; pointer-events: none; }
+            #live-loading .live-spinner {
+                width: 40px; height: 40px; border-radius: 50%;
+                border: 3px solid #cfe3ec; border-top-color: #168779;
+                animation: live-spin .9s linear infinite;
+            }
+            #live-loading .live-loading-text { font-size: 13px; color: #5b6b73; letter-spacing: .3px; }
+            @keyframes live-spin { to { transform: rotate(360deg); } }
+            @media (prefers-reduced-motion: reduce) {
+                #live-loading .live-spinner { animation-duration: 2.4s; }
+            }
+        `;
+        document.head.appendChild(style);
+        const overlay = document.createElement("div");
+        overlay.id = "live-loading";
+        overlay.setAttribute("role", "status");
+        overlay.setAttribute("aria-live", "polite");
+        overlay.innerHTML = '<div class="live-spinner"></div>'
+            + '<div class="live-loading-text">正在取得最新天氣資料…</div>';
+        document.body.appendChild(overlay);
+    }
+
+    function hideLoading() {
+        if (loadingHidden) return;
+        const overlay = document.getElementById("live-loading");
+        if (!overlay) return;
+        loadingHidden = true;
+        overlay.classList.add("is-hidden");
+        setTimeout(() => overlay.remove(), 320);
+    }
+
+    // 等 app.js 真的把內容畫出來才收起 spinner（避免「收起後仍然空白」）
+    function scheduleHideLoading() {
+        let tries = 0;
+        const tick = () => {
+            const overview = document.getElementById("realtime-overview");
+            const error = document.getElementById("load-error");
+            const painted = (overview && overview.children.length > 0)
+                || (error && !error.hidden)
+                || ++tries > 18;
+            if (painted) hideLoading();
+            else setTimeout(tick, 100);
+        };
+        setTimeout(tick, 60);
     }
 
     /* ---------- 頁面提示：資料時間、按鈕調整 ---------- */
@@ -352,12 +494,18 @@
         }
         return pendingPayload.then(text => {
             pendingPayload = null; // 下次（app.js 每 5 分鐘一次）重新抓，確保是最新
+            scheduleHideLoading();
             return new Response(text, {
                 status: 200,
                 headers: { "Content-Type": "application/json; charset=utf-8" },
             });
+        }, error => {
+            scheduleHideLoading();   // 失敗也要收 spinner，讓 app.js 的錯誤訊息看得見
+            throw error;
         });
     }
+
+    ensureLoadingUI();
 
     if (nativeFetch) {
         window.fetch = function (input, init) {
