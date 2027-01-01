@@ -1376,6 +1376,7 @@ tbody tr:last-child td {
     position: absolute;
     z-index: 5;
     transform: translateX(-50%);
+    min-width: min(240px, 100%);
     max-width: min(340px, calc(100% - 20px));
     padding: 10px 12px;
     border-radius: 12px;
@@ -1433,8 +1434,18 @@ tbody tr:last-child td {
     }
 
     .fc-tip {
-        max-width: calc(100% - 16px);
+        max-width: none;
     }
+}
+
+/* 手機／窄卡片：貼士橫向鋪滿卡片寬度（由 JS 依卡片寬度加上 .fc-tip-full） */
+.fc-tip.fc-tip-full {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

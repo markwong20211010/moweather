@@ -534,6 +534,21 @@ function showForecastTip(index) {
 
     const cardRect = card.getBoundingClientRect();
     const innerRect = container.getBoundingClientRect();
+    const outlookEl = document.getElementById("forecast-outlook");
+    const outlookRect = outlookEl && !outlookEl.hidden ? outlookEl.getBoundingClientRect() : null;
+    const anchorBottom = outlookRect && outlookRect.height > 0 ? outlookRect.bottom : innerRect.bottom;
+    tip.style.top = `${anchorBottom - cardRect.top + 10}px`;
+
+    // 窄螢幕（手機）時貼士橫向鋪滿卡片，否則內容會被壓成一行幾個字
+    const fullWidth = cardRect.width <= 720 || window.matchMedia("(max-width: 720px)").matches;
+    if (fullWidth) {
+        tip.classList.add("fc-tip-full");
+        tip.style.left = "";
+        tip.style.width = "";
+        return;
+    }
+
+    tip.classList.remove("fc-tip-full");
     const cell = container.querySelectorAll(".fc-hit-cell")[index];
     const cellRect = cell ? cell.getBoundingClientRect() : innerRect;
     const center = cellRect.left + cellRect.width / 2 - cardRect.left;
@@ -541,7 +556,6 @@ function showForecastTip(index) {
     const margin = 10;
     const left = Math.min(Math.max(center, tipWidth / 2 + margin), Math.max(cardRect.width - tipWidth / 2 - margin, tipWidth / 2 + margin));
     tip.style.left = `${left}px`;
-    tip.style.top = `${innerRect.bottom - cardRect.top + 10}px`;
 }
 
 function bindForecastDays(rows) {
