@@ -102,9 +102,10 @@
     }
 
     // 有新鮮快取就直接用；否則打網絡，失敗時退回舊快取（標記為「不穩」）
-    async function cachedLoad(key, ttl, loader, staleNote) {
+    // force = true 時（使用者按「更新資料」）連新鮮快取都跳過，直接重抓並覆寫快取
+    async function cachedLoad(key, ttl, loader, staleNote, force) {
         const cached = cacheRead(key, ttl);
-        if (cached && cached.fresh) return cached.value;
+        if (cached && cached.fresh && !force) return cached.value;
         try {
             const value = await loader();
             if (value) cacheWrite(key, value);
@@ -204,18 +205,18 @@
         return null;
     }
 
-    const loadAggregate = () => cachedLoad("agg", TTL_REALTIME,
-        () => fetchJSON(AGG_API, { label: "DSMG 即時天氣" }), "DSMG 即時天氣");
+    const loadAggregate = force => cachedLoad("agg", TTL_REALTIME,
+        () => fetchJSON(AGG_API, { label: "DSMG 即時天氣" }), "DSMG 即時天氣", force);
 
-    const loadRadarIndex = () => cachedLoad("dsmg-radar", TTL_REALTIME,
-        () => fetchJSON(IMG_API, { label: "DSMG 雷達清單" }), "DSMG 雷達清單");
+    const loadRadarIndex = force => cachedLoad("dsmg-radar", TTL_REALTIME,
+        () => fetchJSON(IMG_API, { label: "DSMG 雷達清單" }), "DSMG 雷達清單", force);
 
-    const loadHkoFrames = () => cachedLoad("hko-frames", TTL_REALTIME,
-        () => probeHkoFrames(), "HKO 雷達幀");
+    const loadHkoFrames = force => cachedLoad("hko-frames", TTL_REALTIME,
+        () => probeHkoFrames(), "HKO 雷達幀", force);
 
     // 天氣圖與華南雷達這類「非實時」資訊：12 分鐘快取，省掉每次開頁的十幾次圖片探測
-    const loadHkoChart = () => cachedLoad("hko-chart", TTL_OTHER,
-        () => probeHkoChart(), "HKO 天氣圖");
+    const loadHkoChart = force => cachedLoad("hko-chart", TTL_OTHER,
+        () => probeHkoChart(), "HKO 天氣圖", force);
 
     const loadNmcState = () => cachedLoad("nmc-frame", TTL_OTHER,
         async () => {
@@ -235,7 +236,7 @@
 
     let pendingPayload = null;
 
-    async function buildPayload() {
+    async function buildPayload(force) {
         usedStaleCache = false;
         const snapshot = await fetchJSON(SNAPSHOT_URL, { retries: 1, timeout: 15000, label: "data.json（快照）" });
         const data = JSON.parse(JSON.stringify(snapshot));
@@ -245,10 +246,10 @@
         window.__moweatherNmcFrame = (data.radar.gd || [])[0] || "";
 
         const results = await Promise.all([
-            loadAggregate().catch(() => null),
-            loadRadarIndex().catch(() => null),
-            loadHkoFrames().catch(() => null),
-            loadHkoChart().catch(() => null),
+            loadAggregate(force).catch(() => null),
+            loadRadarIndex(force).catch(() => null),
+            loadHkoFrames(force).catch(() => null),
+            loadHkoChart(force).catch(() => null),
         ]);
         const [aggregate, radarIndex, hko, chart] = results;
 
@@ -490,9 +491,9 @@
 
     /* ---------- 攔截 data.json ---------- */
 
-    function currentPayload() {
+    function currentPayload(force) {
         if (!pendingPayload) {
-            pendingPayload = buildPayload()
+            pendingPayload = buildPayload(force)
                 .then(data => JSON.stringify(data))
                 .catch(error => {
                     pendingPayload = null;
@@ -515,9 +516,28 @@
     ensureLoadingUI();
 
     if (nativeFetch) {
+        // app.js 按「更新資料」時會帶 X-Moweather-Refresh: 1，這裡就繞過本機快取重抓
+        function wantsForceRefresh(init) {
+            const headers = init && init.headers;
+            if (!headers) return false;
+            try {
+                if (typeof Headers !== "undefined" && headers instanceof Headers) {
+                    return headers.get("X-Moweather-Refresh") === "1";
+                }
+                if (Array.isArray(headers)) {
+                    return headers.some(pair => String(pair[0]).toLowerCase() === "x-moweather-refresh" && String(pair[1]) === "1");
+                }
+                return Object.keys(headers).some(
+                    key => key.toLowerCase() === "x-moweather-refresh" && String(headers[key]) === "1"
+                );
+            } catch (error) {
+                return false;
+            }
+        }
+
         window.fetch = function (input, init) {
             const url = typeof input === "string" ? input : (input && input.url) || "";
-            if (/data\.json(?:\?|$)/.test(url)) return currentPayload();
+            if (/data\.json(?:\?|$)/.test(url)) return currentPayload(wantsForceRefresh(init));
             return nativeFetch(input, init);
         };
     }

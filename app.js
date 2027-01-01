@@ -68,12 +68,44 @@ function escapeHtml(value) {
     })[char]);
 }
 
-async function loadData() {
+let refreshDoneTimer = null;
+
+function setRefreshState(state) {
+    const button = document.getElementById("refresh-btn");
+    if (!button) return;
+    button.classList.toggle("is-loading", state === "loading");
+    button.disabled = state === "loading";
+    const text = button.querySelector(".refresh-text");
+    if (text) text.textContent = state === "loading" ? "更新中" : state === "done" ? "已更新" : "更新資料";
+    button.setAttribute("aria-busy", state === "loading" ? "true" : "false");
+}
+
+function initRefreshButton() {
+    const button = document.getElementById("refresh-btn");
+    if (!button || button.dataset.bound) return;
+    button.dataset.bound = "1";
+    button.addEventListener("click", () => {
+        if (loadInProgress) return;
+        loadData({ force: true });
+    });
+}
+
+async function loadData(options) {
+    const force = Boolean(options && options.force);
     if (loadInProgress) return;
     loadInProgress = true;
+    let succeeded = false;
+    if (refreshDoneTimer) {
+        clearTimeout(refreshDoneTimer);
+        refreshDoneTimer = null;
+    }
+    setRefreshState("loading");
     const error = document.getElementById("load-error");
     try {
-        const response = await fetch("data.json", { cache: "no-store" });
+        // force 時多帶一個標頭，live.js 見到就繞過 localStorage 快取、直接重抓並覆寫快取
+        const response = await fetch("data.json", force
+            ? { cache: "no-store", headers: { "X-Moweather-Refresh": "1" } }
+            : { cache: "no-store" });
         if (!response.ok) throw new Error(`data.json HTTP ${response.status}`);
         const data = await response.json();
         if (!data.realtime || !data.forecast || !data.radar) {
@@ -110,6 +142,7 @@ async function loadData() {
         renderForecast();
         renderSeriesControls();
         startRadar(currentRange);
+        succeeded = true;
     } catch (err) {
         console.error("載入天氣資料失敗:", err);
         error.textContent = `天氣資料載入失敗：${err.message}`;
@@ -117,6 +150,13 @@ async function loadData() {
         document.getElementById("updated").textContent = "資料載入失敗";
     } finally {
         loadInProgress = false;
+        setRefreshState(succeeded && force ? "done" : "idle");
+        if (succeeded && force) {
+            refreshDoneTimer = setTimeout(() => {
+                setRefreshState("idle");
+                refreshDoneTimer = null;
+            }, 2200);
+        }
     }
 }
 
@@ -453,6 +493,95 @@ function forecastShortDate(day) {
     return `${Number(match[2])}-${Number(match[3])}`;
 }
 
+// 七日預報互動：點某一日 → 該日整條垂直高亮框 + 彈出當日天氣描述
+let lastForecastRows = [];
+let activeForecastDay = -1;
+
+function clearForecastDay() {
+    activeForecastDay = -1;
+    const container = document.getElementById("forecast-week");
+    const band = container && container.querySelector(".fc-band");
+    if (band) band.hidden = true;
+    if (container) {
+        container.querySelectorAll(".fc-cell.fc-day-active").forEach(cell => cell.classList.remove("fc-day-active"));
+        container.querySelectorAll(".fc-hit-cell").forEach(button => button.setAttribute("aria-pressed", "false"));
+    }
+    const tip = document.getElementById("forecast-tip");
+    if (tip) tip.hidden = true;
+}
+
+function showForecastTip(index) {
+    const card = document.getElementById("forecast-card");
+    const container = document.getElementById("forecast-week");
+    const tip = document.getElementById("forecast-tip");
+    const row = lastForecastRows[index];
+    if (!card || !container || !tip || !row) return;
+
+    const temps = Number.isFinite(row.high) && Number.isFinite(row.low)
+        ? `${row.low}–${row.high}°C`
+        : "";
+    const humidity = row.humidityMax !== null && row.humidityMin !== null
+        ? `濕度 ${row.humidityMin}–${row.humidityMax}%`
+        : "";
+    tip.innerHTML = `
+        <div class="fc-tip-head">
+            <span class="fc-tip-day">${escapeHtml(row.label)} ${escapeHtml(row.date)}</span>
+            ${temps ? `<span class="fc-tip-temp">${escapeHtml(temps)}</span>` : ""}
+        </div>
+        <p class="fc-tip-desc">${escapeHtml(row.desc || "當日暫無天氣描述")}</p>
+        ${humidity ? `<p class="fc-tip-hum">${escapeHtml(humidity)}</p>` : ""}`;
+    tip.hidden = false;
+
+    const cardRect = card.getBoundingClientRect();
+    const innerRect = container.getBoundingClientRect();
+    const cell = container.querySelectorAll(".fc-hit-cell")[index];
+    const cellRect = cell ? cell.getBoundingClientRect() : innerRect;
+    const center = cellRect.left + cellRect.width / 2 - cardRect.left;
+    const tipWidth = tip.offsetWidth;
+    const margin = 10;
+    const left = Math.min(Math.max(center, tipWidth / 2 + margin), Math.max(cardRect.width - tipWidth / 2 - margin, tipWidth / 2 + margin));
+    tip.style.left = `${left}px`;
+    tip.style.top = `${innerRect.bottom - cardRect.top + 10}px`;
+}
+
+function bindForecastDays(rows) {
+    lastForecastRows = rows;
+    activeForecastDay = -1;
+    const container = document.getElementById("forecast-week");
+    const tip = document.getElementById("forecast-tip");
+    if (tip) tip.hidden = true;
+    if (!container) return;
+    container.querySelectorAll(".fc-hit-cell").forEach(button => {
+        button.addEventListener("click", () => {
+            const index = Number(button.dataset.index);
+            if (!Number.isFinite(index)) return;
+            if (index === activeForecastDay) {
+                clearForecastDay();
+                return;
+            }
+            activeForecastDay = index;
+            const band = container.querySelector(".fc-band");
+            if (band && rows.length) {
+                // 七欄等寬，用百分比定位就能橫跨圖示列、折線與濕度三行
+                band.hidden = false;
+                band.style.left = `${(index / rows.length) * 100}%`;
+                band.style.width = `${100 / rows.length}%`;
+            }
+            container.querySelectorAll(".fc-cell.fc-day-active").forEach(cell => cell.classList.remove("fc-day-active"));
+            const headCell = container.querySelectorAll(".fc-head .fc-cell")[index];
+            if (headCell) headCell.classList.add("fc-day-active");
+            container.querySelectorAll(".fc-hit-cell").forEach(item => {
+                item.setAttribute("aria-pressed", Number(item.dataset.index) === index ? "true" : "false");
+            });
+            showForecastTip(index);
+        });
+    });
+}
+
+window.addEventListener("resize", () => {
+    if (activeForecastDay >= 0) showForecastTip(activeForecastDay);
+});
+
 // 七日預報：上方天氣圖示列 + 中間高／低溫折線（點上標數值）+ 下方濕度區間
 function renderForecast() {
     const container = document.getElementById("forecast-week");
@@ -527,8 +656,13 @@ function renderForecast() {
         </div>`).join("");
     const hasHumidity = rows.some(row => row.humidityMax !== null || row.humidityMin !== null);
 
+    const hitCells = rows.map((row, index) => `
+            <button type="button" class="fc-hit-cell" data-index="${index}" aria-pressed="false"
+                aria-label="查看 ${escapeHtml(row.label)} ${escapeHtml(row.date)} 的天氣描述"></button>`).join("");
+
     container.innerHTML = `
       <div class="fc-inner">
+        <div class="fc-band" hidden aria-hidden="true"></div>
         <div class="fc-row fc-head">
             ${rows.map(row => `
                 <div class="fc-cell">
@@ -541,8 +675,11 @@ function renderForecast() {
         </div>
         ${chart}
         ${hasHumidity ? `<div class="fc-sublabel">濕度</div><div class="fc-row fc-hum-row">${humidityCells}</div>` : ""}
+        <div class="fc-hit" role="group" aria-label="選擇預報日" style="grid-template-columns: repeat(${rows.length}, minmax(0, 1fr))">${hitCells}</div>
       </div>
     `;
+
+    bindForecastDays(rows);
 
     if (outlook) {
         const text = String(forecastOutlookText || "").trim();
@@ -690,6 +827,7 @@ let appStarted = false;
 function startApp() {
     if (appStarted) return;
     appStarted = true;
+    initRefreshButton();
     initWeatherChartTabs();
     initializeMap();
     loadData();

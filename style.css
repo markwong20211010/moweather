@@ -1253,3 +1253,196 @@ tbody tr:last-child td {
         height: 320px;
     }
 }
+
+/* ---------- 頁首右側：手動「更新資料」按鈕 ---------- */
+.header-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-left: auto;
+    padding-right: 4px;
+    min-width: 0;
+}
+
+.refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border: 1px solid rgba(22, 110, 156, .28);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--accent);
+    font-size: .82rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .18s ease, opacity .18s ease, transform .12s ease;
+}
+
+.refresh-btn:hover:not(:disabled) {
+    background: rgba(22, 110, 156, .09);
+}
+
+.refresh-btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.refresh-btn:disabled {
+    cursor: progress;
+    opacity: .78;
+}
+
+.refresh-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.refresh-btn .refresh-icon {
+    display: inline-block;
+    font-size: .95rem;
+    line-height: 1;
+}
+
+.refresh-btn.is-loading .refresh-icon {
+    animation: refresh-spin .9s linear infinite;
+}
+
+@keyframes refresh-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* ---------- 七日預報：點選某日 → 垂直高亮框 + 描述 tip ---------- */
+.forecast-card {
+    position: relative;
+}
+
+.fc-inner {
+    position: relative;
+}
+
+.fc-band {
+    position: absolute;
+    top: -6px;
+    bottom: -2px;
+    border-radius: 10px;
+    border: 1px solid rgba(22, 110, 156, .30);
+    background: rgba(22, 110, 156, .09);
+    z-index: 0;
+    pointer-events: none;
+    transition: left .18s ease, width .18s ease;
+}
+
+.fc-head,
+.fc-sublabel,
+.fc-chart,
+.fc-hum-row {
+    position: relative;
+    z-index: 1;
+}
+
+.fc-hit {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    z-index: 2;
+}
+
+.fc-hit-cell {
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.fc-hit-cell:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.fc-cell.fc-day-active .fc-dayname {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.fc-tip {
+    position: absolute;
+    z-index: 5;
+    transform: translateX(-50%);
+    max-width: min(340px, calc(100% - 20px));
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(22, 110, 156, .22);
+    background: #fff;
+    box-shadow: 0 10px 26px rgba(22, 66, 102, .18);
+    text-align: left;
+}
+
+.fc-tip-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: .86rem;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.fc-tip-temp {
+    font-size: .78rem;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+}
+
+.fc-tip-desc {
+    margin: 6px 0 0;
+    font-size: .84rem;
+    line-height: 1.5;
+    color: var(--text);
+}
+
+.fc-tip-hum {
+    margin: 6px 0 0;
+    font-size: .76rem;
+    color: var(--muted);
+}
+
+@media (max-width: 720px) {
+    header {
+        align-items: stretch;
+    }
+
+    .header-right {
+        width: 100%;
+        justify-content: space-between;
+        margin-left: 0;
+        gap: 8px;
+    }
+
+    .refresh-btn {
+        padding: 6px 10px;
+        font-size: .78rem;
+    }
+
+    .fc-tip {
+        max-width: calc(100% - 16px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .refresh-btn.is-loading .refresh-icon {
+        animation: none;
+    }
+
+    .fc-band {
+        transition: none;
+    }
+}
