@@ -1,9 +1,10 @@
 name: Update weather data
 
+# 2027-01-01 起：頁面改為打開時直連資料來源（見 live.js），
+# 所以不再定時跑；只保留手動觸發，用來偶爾刷新 data.json 快照
+# （潮位、橫琴、24 小時序列、逐站空氣質量仍是快照，直連不到）。
 on:
-  schedule:
-    - cron: "17 * * * *" # 每小時第 17 分鐘，避開整點高峰
-  workflow_dispatch: # 也可以在 Actions 頁面手動觸發
+  workflow_dispatch: # 只在 Actions 頁面手動 Run，不再有 schedule
 
 permissions:
   contents: write
