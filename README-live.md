@@ -108,8 +108,8 @@ weatherMap.fitBounds(viewBounds, {
 - `renderForecast()` 產生的 `.fc-inner` 內多了兩層：`.fc-band`（垂直高亮框，`position:absolute`、百分比定位，橫跨圖示列、折線、濕度三行）與 `.fc-hit`（七個透明 `<button class="fc-hit-cell">`，`display:grid` 七等分，鋪滿整個預報區，點哪一欄都行）。
 - 點某一日：顯示該欄高亮框、把該欄 `今日／明日／週X` 變色加粗，並在預報區下方彈出 `#forecast-tip`（`role="status"`），內容是「日名＋日期」、「低–高溫」、「當日天氣描述」、「濕度區間」。再點同一日或點別日就切換／收起。
 - Tip 是 `position:absolute` 相對 `.forecast-card`（已加 `position:relative`）；寬卡片用 `left = 欄位中心 - 卡左邊界` 定位並夾在左右各 10px 內，`window.resize` 時重算。
-- **窄螢幕（卡片寬度 ≤ 720px，等同手機）改成橫向鋪滿卡片**：JS 會加上 `.fc-tip-full`（`left:0; right:0; transform:none; max-width:none`），文字不會再被壓成一行兩三個字。原本出問題的原因是絕對定位元素同時設了 `left` 與 `translateX(-50%)`，可用的寬度只剩「容器寬 − left」，於是自動縮到很窄。
-- 滿寬模式下 tip 改成貼在「天氣展望」段落下方，避免蓋住展望全文。
+- **一律橫向鋪滿卡片**：JS 加 `.fc-tip-full`（`left:0; right:0; transform:none; max-width:none`），文字不會被壓成一行兩三個字。原本出問題的原因是絕對定位元素同時設 `left` 與 `translateX(-50%)`，可用寬度只剩「容器寬 − left」，於是自動縮到很窄。
+- **貼士直接佔用「天氣展望」那塊淺藍框的位置**（`top = 展望框頂`）：展望本身 `visibility:hidden` 但仍佔位，所以版面不跳；若貼士比展望高，會把展望的 `padding-bottom` 補足差額，確保下方的「▸ 每日天氣描述」按鈕一定不會被遮住（實測手機 500px 寬：貼士底部 1509px、按鈕頂 1536px，無重疊）。
 - 無障礙：每個 `button` 有 `aria-label`、`aria-pressed`，可用 Tab + Enter 操作；`@media (prefers-reduced-motion)` 時關掉過渡動畫。
 
 ## 直連得到什麼（已用瀏覽器 Origin 實測 CORS）

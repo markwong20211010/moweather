@@ -1457,3 +1457,14 @@ tbody tr:last-child td {
         transition: none;
     }
 }
+
+/* 貼士蓋住「天氣展望」時，展望隱形但保留高度，避免下方按鈕被遮 */
+.forecast-outlook.is-covered {
+    visibility: hidden;
+}
+
+/* 滿寬貼士：看起來就像直接替換了那塊淺藍色的天氣展望 */
+.fc-tip.fc-tip-full {
+    border-radius: 10px;
+    box-shadow: 0 6px 18px rgba(22, 66, 102, .14);
+}

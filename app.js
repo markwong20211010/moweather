@@ -497,8 +497,16 @@ function forecastShortDate(day) {
 let lastForecastRows = [];
 let activeForecastDay = -1;
 
+function resetForecastOutlook() {
+    const outlook = document.getElementById("forecast-outlook");
+    if (!outlook) return;
+    outlook.classList.remove("is-covered");
+    outlook.style.paddingBottom = "";
+}
+
 function clearForecastDay() {
     activeForecastDay = -1;
+    resetForecastOutlook();
     const container = document.getElementById("forecast-week");
     const band = container && container.querySelector(".fc-band");
     if (band) band.hidden = true;
@@ -532,30 +540,29 @@ function showForecastTip(index) {
         ${humidity ? `<p class="fc-tip-hum">${escapeHtml(humidity)}</p>` : ""}`;
     tip.hidden = false;
 
+    // 一律橫向鋪滿卡片：這樣才能完整顯示描述，也不會壓住下面「每日天氣描述」按鈕
+    tip.classList.add("fc-tip-full");
+    tip.style.left = "";
+    tip.style.width = "";
+
     const cardRect = card.getBoundingClientRect();
     const innerRect = container.getBoundingClientRect();
     const outlookEl = document.getElementById("forecast-outlook");
-    const outlookRect = outlookEl && !outlookEl.hidden ? outlookEl.getBoundingClientRect() : null;
-    const anchorBottom = outlookRect && outlookRect.height > 0 ? outlookRect.bottom : innerRect.bottom;
-    tip.style.top = `${anchorBottom - cardRect.top + 10}px`;
+    const outlookRect = outlookEl && !outlookEl.hidden && outlookEl.getBoundingClientRect().height > 0
+        ? outlookEl.getBoundingClientRect()
+        : null;
 
-    // 窄螢幕（手機）時貼士橫向鋪滿卡片，否則內容會被壓成一行幾個字
-    const fullWidth = cardRect.width <= 720 || window.matchMedia("(max-width: 720px)").matches;
-    if (fullWidth) {
-        tip.classList.add("fc-tip-full");
-        tip.style.left = "";
-        tip.style.width = "";
-        return;
+    if (outlookRect) {
+        // 直接蓋在淺藍色的「天氣展望」框上：展望暫時隱形但保留高度，版面不跳；
+        // 貼士比展望高時補足 padding，避免往下壓到「每日天氣描述」。
+        tip.style.top = `${outlookRect.top - cardRect.top}px`;
+        outlookEl.classList.add("is-covered");
+        const overflow = Math.max(0, tip.offsetHeight - outlookRect.height + 8);
+        outlookEl.style.paddingBottom = overflow ? `${10 + overflow}px` : "";
+    } else {
+        resetForecastOutlook();
+        tip.style.top = `${innerRect.bottom - cardRect.top + 10}px`;
     }
-
-    tip.classList.remove("fc-tip-full");
-    const cell = container.querySelectorAll(".fc-hit-cell")[index];
-    const cellRect = cell ? cell.getBoundingClientRect() : innerRect;
-    const center = cellRect.left + cellRect.width / 2 - cardRect.left;
-    const tipWidth = tip.offsetWidth;
-    const margin = 10;
-    const left = Math.min(Math.max(center, tipWidth / 2 + margin), Math.max(cardRect.width - tipWidth / 2 - margin, tipWidth / 2 + margin));
-    tip.style.left = `${left}px`;
 }
 
 function bindForecastDays(rows) {
@@ -564,6 +571,7 @@ function bindForecastDays(rows) {
     const container = document.getElementById("forecast-week");
     const tip = document.getElementById("forecast-tip");
     if (tip) tip.hidden = true;
+    resetForecastOutlook();
     if (!container) return;
     container.querySelectorAll(".fc-hit-cell").forEach(button => {
         button.addEventListener("click", () => {

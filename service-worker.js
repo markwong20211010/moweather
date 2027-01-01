@@ -2,12 +2,12 @@
  * 放在 /moweather/ 子目錄（GitHub Pages 專案站）或本機根目錄（run.bat）都能正確運作。
  * 原則：一律使用「相對於本檔案」的路徑，不再寫死開頭的 /。
  */
-const CACHE = "radar-pwa-v32"; // 版本號 +1，讓舊的壞快取自動被清掉
+const CACHE = "radar-pwa-v33"; // 版本號 +1，讓舊的壞快取自動被清掉
 
 // 相對 SW 自身位置解析：Pages 為 /moweather/xxx，本機為 /xxx
 const ASSETS = [
-    "style.css?v=20270101-tipfull",
-    "live.js?v=20270101-tipfull",
+    "style.css?v=20270101-tipoutlook",
+    "live.js?v=20270101-tipoutlook",
     "gate.css?v=20261230",
     "gate.js?v=20261230",
     "gate.json",
