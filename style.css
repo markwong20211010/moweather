@@ -980,3 +980,189 @@ tbody tr:last-child td {
         height: 420px;
     }
 }
+/* ---------- 七日預報：圖示列 + 高低溫折線 + 濕度區間（照氣象局版式） ---------- */
+.fc-week {
+    margin: 10px 0 4px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.fc-inner {
+    min-width: 0;
+}
+
+.fc-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.fc-head {
+    align-items: end;
+    margin-bottom: 4px;
+}
+
+.fc-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    text-align: center;
+}
+
+.fc-dayname {
+    font-size: 13px;
+    color: var(--text);
+}
+
+.fc-date {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.fc-icon {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+}
+
+.fc-icon-empty {
+    display: block;
+    width: 30px;
+    height: 30px;
+}
+
+.fc-sublabel {
+    margin: 10px 0 2px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.fc-chart {
+    position: relative;
+    height: 160px;
+    margin: 2px 0 4px;
+}
+
+.fc-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.fc-line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.fc-line-high {
+    stroke: #f0a330;
+}
+
+.fc-line-low {
+    stroke: #2f7ed8;
+}
+
+.fc-dot {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.fc-dot-high {
+    background: #f0a330;
+}
+
+.fc-dot-low {
+    background: #2f7ed8;
+}
+
+.fc-val {
+    position: absolute;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.fc-val-high {
+    color: #cf8610;
+    transform: translate(-50%, -138%);
+}
+
+.fc-val-low {
+    color: #2769ad;
+    transform: translate(-50%, 38%);
+}
+
+.fc-hum-row {
+    margin-top: 2px;
+}
+
+.fc-hum-cell {
+    gap: 4px;
+}
+
+.fc-hum-max,
+.fc-hum-min {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.4;
+}
+
+.fc-hum-cell .fc-hum-min {
+    position: relative;
+    padding-top: 6px;
+}
+
+.fc-hum-cell .fc-hum-min::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 1px;
+    height: 4px;
+    background: var(--border);
+    transform: translateX(-50%);
+}
+
+.forecast-outlook {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--lightblue);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.75;
+    white-space: pre-line;
+}
+
+@media (max-width: 560px) {
+    .fc-val {
+        font-size: 11px;
+    }
+
+    .fc-chart {
+        height: 150px;
+    }
+}
+
+.fc-details {
+    margin-top: 10px;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+}
+
+.fc-details > summary {
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.fc-details > summary:hover {
+    color: var(--accent);
+}

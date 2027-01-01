@@ -4,7 +4,7 @@ let realtimeData = null;
 let currentRange = "64";
 let frameIndex = 0;
 let timer = null;
-let forecastChart = null;
+let forecastOutlookText = "";
 let seriesChart = null;
 let weatherMap = null;
 let stationCluster = null;
@@ -99,6 +99,7 @@ async function loadData() {
         }
         radarData = data.radar;
         forecastData = data.forecast;
+        forecastOutlookText = data.forecastOutlook || "";
         realtimeData = data.realtime;
         document.getElementById("updated").textContent =
             `資料擷取於 ${data.updated.replace("T", " ")}`;
@@ -430,33 +431,133 @@ function startRadar(range) {
     }, 600);
 }
 
+function forecastDayLabel(day, index) {
+    if (day.dayLabel) return day.dayLabel;
+    if (index === 0) return "今日";
+    if (index === 1) return "明日";
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day.date || ""));
+    if (!match) return "";
+    const weekday = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay();
+    return ["週日", "週一", "週二", "週三", "週四", "週五", "週六"][weekday];
+}
+
+function forecastShortDate(day) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day.date || ""));
+    if (!match) return String(day.date || "").slice(5);
+    return `${Number(match[2])}-${Number(match[3])}`;
+}
+
+// 七日預報：上方天氣圖示列 + 中間高／低溫折線（點上標數值）+ 下方濕度區間
 function renderForecast() {
-    const labels = forecastData.map(day => (day.date || "").slice(5));
-    const context = document.getElementById("tempChart").getContext("2d");
-    if (forecastChart) forecastChart.destroy();
-    forecastChart = new Chart(context, {
-        type: "line",
-        data: {
-            labels,
-            datasets: [
-                { label: "最高溫 °C", data: forecastData.map(day => day.high), borderColor: "#e74c3c", tension: .3 },
-                { label: "最低溫 °C", data: forecastData.map(day => day.low), borderColor: "#2980b9", tension: .3 },
-            ],
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } } },
-            scales: { y: { title: { display: true, text: "°C" }, grid: { color: "#eef2f5" } }, x: { grid: { display: false } } },
-        },
-    });
-    document.getElementById("forecast-list").innerHTML = forecastData.map(day => `
-        <li class="forecast-item">
-            <div class="date">${escapeHtml((day.date || "").slice(5))}</div>
-            <div class="temps">${escapeHtml(day.low)}–${escapeHtml(day.high)}°C</div>
-            <div class="forecast-description">${escapeHtml(day.desc || "")}</div>
-        </li>
-    `).join("");
+    const container = document.getElementById("forecast-week");
+    const outlook = document.getElementById("forecast-outlook");
+    if (!container) return;
+
+    const days = Array.isArray(forecastData) ? forecastData : [];
+    if (!days.length) {
+        container.innerHTML = "";
+        if (outlook) outlook.hidden = true;
+        return;
+    }
+
+    const rows = days.map((day, index) => ({
+        label: forecastDayLabel(day, index),
+        date: forecastShortDate(day),
+        high: day.high === null || day.high === undefined ? NaN : Number(day.high),
+        low: day.low === null || day.low === undefined ? NaN : Number(day.low),
+        desc: day.desc || "",
+        iconUrl: day.iconUrl || "",
+        humidityMax: day.humidityMax === null || day.humidityMax === undefined ? null : Number(day.humidityMax),
+        humidityMin: day.humidityMin === null || day.humidityMin === undefined ? null : Number(day.humidityMin),
+    }));
+
+    const highs = rows.map(row => row.high).filter(Number.isFinite);
+    const lows = rows.map(row => row.low).filter(Number.isFinite);
+    const hasTemps = highs.length > 0 && lows.length > 0;
+    const count = rows.length;
+    const xUnit = 700 / count;
+    const xOf = index => (index + 0.5) * xUnit;
+    const xPercent = index => ((index + 0.5) / count) * 100;
+
+    let chart = "";
+    if (hasTemps) {
+        const maxT = Math.max(...highs);
+        const minT = Math.min(...lows);
+        const gap = Math.max(maxT - minT, 4);
+        const top = maxT + gap * 0.32;
+        const bottom = minT - gap * 0.36;
+        const yOf = value => ((top - value) / (top - bottom)) * 100;
+        const line = key => rows
+            .map((row, index) => (Number.isFinite(row[key]) ? `${xOf(index).toFixed(1)},${yOf(row[key]).toFixed(2)}` : ""))
+            .filter(Boolean)
+            .join(" ");
+        const markers = rows.map((row, index) => {
+            const parts = [];
+            if (Number.isFinite(row.high)) {
+                parts.push(`<span class="fc-dot fc-dot-high" style="left:${xPercent(index).toFixed(3)}%;top:${yOf(row.high).toFixed(2)}%"></span>`);
+                parts.push(`<span class="fc-val fc-val-high" style="left:${xPercent(index).toFixed(3)}%;top:${yOf(row.high).toFixed(2)}%">${escapeHtml(row.high)}°C</span>`);
+            }
+            if (Number.isFinite(row.low)) {
+                parts.push(`<span class="fc-dot fc-dot-low" style="left:${xPercent(index).toFixed(3)}%;top:${yOf(row.low).toFixed(2)}%"></span>`);
+                parts.push(`<span class="fc-val fc-val-low" style="left:${xPercent(index).toFixed(3)}%;top:${yOf(row.low).toFixed(2)}%">${escapeHtml(row.low)}°C</span>`);
+            }
+            return parts.join("");
+        }).join("");
+        chart = `
+            <div class="fc-sublabel">溫度</div>
+            <div class="fc-chart">
+                <svg class="fc-svg" viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <polyline class="fc-line fc-line-high" points="${line("high")}" vector-effect="non-scaling-stroke"></polyline>
+                    <polyline class="fc-line fc-line-low" points="${line("low")}" vector-effect="non-scaling-stroke"></polyline>
+                </svg>
+                ${markers}
+            </div>`;
+    }
+
+    const humidityCells = rows.map(row => `
+        <div class="fc-cell fc-hum-cell">
+            <span class="fc-hum-max">${row.humidityMax === null ? "—" : `${escapeHtml(row.humidityMax)}%`}</span>
+            <span class="fc-hum-min">${row.humidityMin === null ? "—" : `${escapeHtml(row.humidityMin)}%`}</span>
+        </div>`).join("");
+    const hasHumidity = rows.some(row => row.humidityMax !== null || row.humidityMin !== null);
+
+    container.innerHTML = `
+      <div class="fc-inner">
+        <div class="fc-row fc-head">
+            ${rows.map(row => `
+                <div class="fc-cell">
+                    <span class="fc-dayname">${escapeHtml(row.label)}</span>
+                    <span class="fc-date">${escapeHtml(row.date)}</span>
+                    ${row.iconUrl
+                        ? `<img class="fc-icon" src="${escapeHtml(row.iconUrl)}" alt="${escapeHtml(row.desc ? row.desc.slice(0, 20) : "天氣圖示")}" loading="lazy">`
+                        : '<span class="fc-icon fc-icon-empty" aria-hidden="true"></span>'}
+                </div>`).join("")}
+        </div>
+        ${chart}
+        ${hasHumidity ? `<div class="fc-sublabel">濕度</div><div class="fc-row fc-hum-row">${humidityCells}</div>` : ""}
+      </div>
+    `;
+
+    if (outlook) {
+        const text = String(forecastOutlookText || "").trim();
+        outlook.textContent = text;
+        outlook.hidden = !text;
+    }
+
+    const list = document.getElementById("forecast-list");
+    if (list) {
+        list.innerHTML = rows.map(row => {
+            const temps = Number.isFinite(row.high) && Number.isFinite(row.low)
+                ? `${escapeHtml(row.low)}–${escapeHtml(row.high)}°C`
+                : "—";
+            return `
+            <li class="forecast-item">
+                <div class="date">${escapeHtml(row.label)} ${escapeHtml(row.date)}</div>
+                <div class="temps">${temps}</div>
+                <div class="forecast-description">${escapeHtml(row.desc)}</div>
+            </li>`;
+        }).join("");
+    }
 }
 
 document.querySelectorAll(".radar-controls button").forEach(button => {

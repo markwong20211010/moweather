@@ -310,7 +310,14 @@
                         high: day.temperatureDailyMax,
                         low: day.temperatureDailyMin,
                         desc: day.weatherDescription || "",
+                        dayLabel: day.dayDisplay || "",
+                        iconUrl: day.weatherIconUrl || "",
+                        humidityMax: day.humidityDailyMax != null ? day.humidityDailyMax : null,
+                        humidityMin: day.humidityDailyMin != null ? day.humidityDailyMin : null,
                     }));
+                    if (live.sevenDaysForcast.description) {
+                        data.forecastOutlook = live.sevenDaysForcast.description;
+                    }
                 }
                 meta.agg = (live.hourlyWeather && live.hourlyWeather.updatedAt)
                     || (live.realTimeWeather && live.realTimeWeather.updatedAt) || "即時";
