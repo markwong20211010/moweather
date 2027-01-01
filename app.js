@@ -15,10 +15,12 @@ let loadInProgress = false;
 let mapNeedsRefit = false;
 let initialMapFitPending = true;
 
-// 預設視窗：澳門半島 + 氹仔 + 路環（不含橫琴）
-const MACAU_INITIAL_VIEW_BOUNDS = [[22.1, 113.529], [22.22, 113.586]];
-// 勾選「顯示合作區」後：澳門半島 + 氹仔 + 路環 + 橫琴（同時作為地圖可拖移範圍）
-const MACAU_HENGQIN_BOUNDS = [[22.075, 113.428], [22.222, 113.59]];
+// 預設視窗：澳門半島 + 氹仔 + 路環（不含橫琴）。東邊界刻意留白，讓最右測站的氣泡不會被切掉。
+const MACAU_INITIAL_VIEW_BOUNDS = [[22.1, 113.529], [22.222, 113.603]];
+// 勾選「顯示合作區」後：澳門半島 + 氹仔 + 路環 + 橫琴
+const MACAU_HENGQIN_BOUNDS = [[22.070, 113.418], [22.228, 113.612]];
+// 可拖移／縮放範圍：比分區視窗再放寬一圈，避免 fitBounds 在窄螢幕被 clamp 推歪
+const MAP_PAN_LIMIT_BOUNDS = [[22.020, 113.360], [22.280, 113.680]];
 
 const OVERVIEW_ICONS = {
     temperature: '<path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0Z"/><path d="M12 11v6"/>',
@@ -129,7 +131,7 @@ function initializeMap() {
         minZoom: 5,
         maxZoom: 17,
         zoomSnap: 1,
-        maxBounds: L.latLngBounds(MACAU_HENGQIN_BOUNDS),
+        maxBounds: L.latLngBounds(MAP_PAN_LIMIT_BOUNDS),
         maxBoundsViscosity: 1,
         attributionControl: false,
         zoomControl: true,
@@ -159,7 +161,7 @@ function initializeMap() {
 function updateMapMinimumZoom() {
     if (!weatherMap) return;
     const bounds = L.latLngBounds(MACAU_HENGQIN_BOUNDS);
-    weatherMap.setMinZoom(weatherMap.getBoundsZoom(bounds, false, L.point(18, 18)));
+    weatherMap.setMinZoom(weatherMap.getBoundsZoom(bounds, false, L.point(16, 16)));
 }
 
 function fitMapToRegion() {
@@ -172,7 +174,11 @@ function fitMapToRegion() {
     const viewBounds = document.getElementById("show-hengqin").checked
         ? MACAU_HENGQIN_BOUNDS
         : MACAU_INITIAL_VIEW_BOUNDS;
-    weatherMap.fitBounds(viewBounds, { padding: [18, 18], animate: false });
+    weatherMap.fitBounds(viewBounds, {
+        paddingTopLeft: [16, 16],
+        paddingBottomRight: [46, 16],
+        animate: false,
+    });
     mapNeedsRefit = false;
 }
 
@@ -638,6 +644,37 @@ document.addEventListener("keydown", event => {
     }
 });
 
+// 天氣圖分頁：香港天氣圖（HKO）／華南氣壓圖（Windy）
+const WINDY_EMBED_URL =
+    "https://embed.windy.com/embed2.html?lat=21.9&lon=113.55&detailLat=22.19&detailLon=113.54" +
+    "&width=650&height=450&zoom=7&level=surface&overlay=pressure&product=ecmwf&menu=&message=" +
+    "&marker=&calendar=now&pressure=&type=map&location=coordinates&detail=" +
+    "&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1";
+
+function initWeatherChartTabs() {
+    const tabs = Array.from(document.querySelectorAll(".wx-tab"));
+    if (!tabs.length) return;
+    const panes = { hko: document.getElementById("wx-pane-hko"), windy: document.getElementById("wx-pane-windy") };
+    const frame = document.getElementById("windy-frame");
+    tabs.forEach(tab => {
+        tab.addEventListener("click", () => {
+            const key = tab.dataset.wxTab;
+            tabs.forEach(item => {
+                const active = item === tab;
+                item.classList.toggle("active", active);
+                item.setAttribute("aria-selected", active ? "true" : "false");
+            });
+            Object.entries(panes).forEach(([name, pane]) => {
+                if (pane) pane.hidden = name !== key;
+            });
+            if (key === "windy" && frame && !frame.getAttribute("src")) {
+                frame.src = WINDY_EMBED_URL;
+                frame.addEventListener("load", () => frame.classList.add("loaded"), { once: true });
+            }
+        });
+    });
+}
+
 // 註冊 Service Worker：使用相對於頁面的路徑，故 /moweather/ 子目錄與本機根目錄都適用
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     window.addEventListener("load", () => {
@@ -653,6 +690,7 @@ let appStarted = false;
 function startApp() {
     if (appStarted) return;
     appStarted = true;
+    initWeatherChartTabs();
     initializeMap();
     loadData();
     setInterval(loadData, 5 * 60 * 1000);

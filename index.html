@@ -34,7 +34,7 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
         crossorigin="">
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
-    <link rel="stylesheet" href="style.css?v=20270101-forecast">
+    <link rel="stylesheet" href="style.css?v=20270101-windy">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
@@ -121,15 +121,30 @@
             <section id="weather-chart-card" class="card weather-chart-card fab-scroll-target">
                 <div class="section-heading">
                     <div>
-                        <h2>天氣圖 <span class="source-chip">HKO</span></h2>
+                        <h2>天氣圖</h2>
                     </div>
                 </div>
-                <a id="weather-chart-link" class="weather-chart-link" href="https://www.hko.gov.hk/tc/wxinfo/currwx/wxcht.htm" target="_blank"
-                    rel="noopener noreferrer" hidden>
-                    <img id="weather-chart-img" alt="香港天文台天氣圖" loading="lazy" hidden>
-                </a>
-                <p id="weather-chart-unavailable" class="weather-chart-placeholder" hidden></p>
-                <p class="hint">圖像來源：香港天文台。點擊圖像可開啟官方天氣圖頁面。</p>
+                <div class="wx-tabs" role="tablist" aria-label="天氣圖切換">
+                    <button class="wx-tab active" type="button" role="tab" data-wx-tab="hko" aria-selected="true">香港天氣圖
+                        <span class="source-chip">HKO</span></button>
+                    <button class="wx-tab" type="button" role="tab" data-wx-tab="windy" aria-selected="false">華南氣壓圖
+                        <span class="source-chip">Windy</span></button>
+                </div>
+                <div class="wx-pane" id="wx-pane-hko" role="tabpanel">
+                    <a id="weather-chart-link" class="weather-chart-link" href="https://www.hko.gov.hk/tc/wxinfo/currwx/wxcht.htm"
+                        target="_blank" rel="noopener noreferrer" hidden>
+                        <img id="weather-chart-img" alt="香港天文台天氣圖" loading="lazy" hidden>
+                    </a>
+                    <p id="weather-chart-unavailable" class="weather-chart-placeholder" hidden></p>
+                    <p class="hint">圖像來源：香港天文台。點擊圖像可開啟官方天氣圖頁面。</p>
+                </div>
+                <div class="wx-pane" id="wx-pane-windy" role="tabpanel" hidden>
+                    <div class="windy-wrap">
+                        <iframe id="windy-frame" title="Windy 華南區域氣壓圖" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+                            allowfullscreen></iframe>
+                    </div>
+                    <p class="hint">華南區域氣壓圖由 Windy.com 提供（ECMWF 海平面氣壓），首次切換到此分頁才載入；點右下角可切換圖層或放大。</p>
+                </div>
             </section>
 
             <section id="radar-card" class="card radar-card fab-scroll-target">
@@ -236,9 +251,9 @@
         <button id="fab-toggle" class="fab-button fab-toggle" type="button" aria-controls="fab-menu" aria-expanded="false" aria-label="開啟快速跳轉">+</button>
     </nav>
 
-    <script src="live.js?v=20270101-forecast"></script>
+    <script src="live.js?v=20270101-windy"></script>
     <script src="gate.js?v=20261230"></script>
-    <script src="app.js?v=20270101-forecast"></script>
+    <script src="app.js?v=20270101-windy"></script>
 </body>
 
 </html>
